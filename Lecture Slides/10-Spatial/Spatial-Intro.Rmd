@@ -572,16 +572,55 @@ name: crs
 
 # Reference Systems and Projections
 
-As we discussed in the intro, we need 
+To precisely locate a .hi-medgrn[specific, unambiguous location] on the earth's surface, we need 
 
 * A .hi-medgrn[coordinate reference system (CRS)] of our shapefiles to know where on earth a feature is pointing to
 * A .hi-blue[projection] to go from our 3D datum to a 2D map
 
-Let's work through the steps involved in setting/changing these in `sf`.
+Let's think about this in the context of coordinates we've all probably seen before: .hi-green[latitude and longitude].
 
+---
+# Latitude and Longitude
+
+
+```{r, echo = F, out.width = "100%"}
+knitr::include_graphics("images/latlon.png")
+```
+
+---
+# Latitude and Longitude
+
+
+.pull-left[
+Lat/lon is an .hi-red[angular system]
+  * Latitude: angle between line passing through equatorial plane and line between the point and the center of the earth
+  * Longitude: angle from a reference meridian (line of constant longitude) to a meridian passing through the point
+]
+
+.pull-right[
+![](images/latlon_angle.png)
+  * .hi-red[Challenge 1:] we can't .hi-red[measure these angles directly]!
+  * .hi-red[Challenge 2:] location value depends on the reference meridian/units we use!
+
+]
+
+
+---
+# Datum and CRS
+
+.hi-medgrn[Solution:] as a .hi-medgrn[datum], a 3D model of the earth's shape
+  * Defines the reference ellipsoid and its alignment with the Earth's surface
+  * Earliest goes back to [Hipparchus in 190-120 BCE!](https://www.jstor.org/stable/41134148)
+
+The pairing of the .hi-medgrn[datum] with a choice of meridian/units is called a .hi-blue[Coordinate Reference System (CRS)]
+  * Allows for precise locating of any point on the (round) globe
+  * Allows for measurement
+  
 ---
 
 # State Borders
+
+Let's see how coordinate reference systems work in R.
 
 To start, load in another shapefile of US state borders:
 ```{r}
@@ -696,7 +735,13 @@ CRSs are most commonly referenced by .hi-pink[EPSG codes], which you can Google.
 
 To get two shapefiles to work with each other, we need to give them the .hi-blue[same CRS].  
 
-To change a CRS, we need to use a .hi-green[Projected CRS], which consists of
+--
+
+At a minimum, this needs to be the same .hi-medgrn[Geographic CRS]
+
+* Combination of Datum, meridian, and angular units (i.e. WGS84, NAD83)
+
+If we want to map in two dimensions, then we need a .hi-purple[Projected CRS], which consists of
   - A .hi-medgrn[Geographic CRS]
   - A specific .hi-purple[map projection] and related parameters used to transform the geographic coordinates to a 2D plane.
 
@@ -734,7 +779,7 @@ View UTM Zones on map: [mangomap.com](https://mangomap.com/robertyoung/maps/6958
 ---
 # Projected CRS
 
-To align two shapefiles, we need to transform coordinates to the same .hi-green[Projected CRS]
+To align two shapefiles for two-dimensional operations, we need to transform coordinates to the same .hi-green[Projected CRS]
 
 --
 
