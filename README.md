@@ -156,14 +156,14 @@ Part 3 ([html](https://github.com/afre-msu/AFRE-891-991-FS26/blob/4ebeca37dd782a
  * Quick Mapping
  * Reference Systems and Projections
 
- Part 2: Vector Data ([html]()) ([pdf]())
+ Part 2: Vector Data ([html](https://github.com/afre-msu/AFRE-891-991-FS26/blob/d6cece588487ec6d25c172aa34fdc5349b9e7da8/Lecture%20Slides/10-Spatial/Spatial-Vector.html)) ([pdf](https://github.com/afre-msu/AFRE-891-991-FS26/blob/d6cece588487ec6d25c172aa34fdc5349b9e7da8/Lecture%20Slides/10-Spatial/Spatial-Vector.pdf))
  * Working with Vector Data
   * Spatial Queries: Measurement
   * Spatial Queries: Relationship
   * Geometric Operations
   * Spatial Joins
 
-Part 3: Raster  Data ([html]()) ([pdf]())
+Part 3: Raster  Data ([html](https://github.com/afre-msu/AFRE-891-991-FS26/blob/a50a080a5a57c5200e60619a4e74ee6f61978b94/Lecture%20Slides/10-Spatial/Spatial-Raster.html)) ([pdf](https://github.com/afre-msu/AFRE-891-991-FS26/blob/a50a080a5a57c5200e60619a4e74ee6f61978b94/Lecture%20Slides/10-Spatial/Spatial-Raster.pdf))
  * Intro to Raster Data
  * Common Raster Data
  * Raster Operations
@@ -175,9 +175,9 @@ Part 4 (Time Permitting): Spatial Regression
  * Spatial Regression Models
  * Choosing the Right Model
 
- [**Lecture 11: Machine Learning**]()
+ [**Lecture 11: Machine Learning**](https://github.com/afre-msu/AFRE-891-991-FS26/tree/a50a080a5a57c5200e60619a4e74ee6f61978b94/Lecture%20Slides/11-ML)
 
- Part 1: A Primer on Machine Learning ([html]()) ([pdf]())
+ Part 1: A Primer on Machine Learning ([html](https://github.com/afre-msu/AFRE-891-991-FS26/blob/a50a080a5a57c5200e60619a4e74ee6f61978b94/Lecture%20Slides/11-ML/ML-Intro.html)) ([pdf](https://github.com/afre-msu/AFRE-891-991-FS26/blob/a50a080a5a57c5200e60619a4e74ee6f61978b94/Lecture%20Slides/11-ML/ML-Intro.pdf))
  * Intro to Machine Learning
  * Resampling
 
