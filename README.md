@@ -181,18 +181,18 @@ Part 4 (Time Permitting): Spatial Regression
  * Intro to Machine Learning
  * Resampling
 
-  Part 2: Classification and Selection Methods ([html]()) ([pdf]())
- * Machine Learning for Classification
- * Model Selection and Regularization
-
- * Part 3: Trees ([html]()) ([pdf]())
- * Trees and Forests
+ Part 2: Trees ([html](https://github.com/afre-msu/AFRE-891-991-FS26/blob/cbb0be9a1303cf1e17116c7cbe0aaaa935611a97/Lecture%20Slides/11-ML/ML-Trees.html)) ([pdf](https://github.com/afre-msu/AFRE-891-991-FS26/blob/cbb0be9a1303cf1e17116c7cbe0aaaa935611a97/Lecture%20Slides/11-ML/ML-Trees.pdf))
+ * Regression Trees 
+ * Random Forests
  * Machine Learning for Causal Treatment Effect Estimation
 
- * Part 4 (time permitting): Deep Learning  ([html]()) ([pdf]())
+ Part 3 (time permitting): Deep Learning  ([html]()) ([pdf]())
  * Deep Learning
 
 
+ Not Covered: Classification and Selection Methods ([html]()) ([pdf]())
+ * Machine Learning for Classification
+ * Model Selection and Regularization
  [**Lecture 12: Big Data Tools (Time Permitting)**]()
  ([html]()) ([pdf]())
 
