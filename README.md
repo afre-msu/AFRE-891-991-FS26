@@ -186,8 +186,8 @@ Part 4 (Time Permitting): Spatial Regression
  * Random Forests
  * Machine Learning for Causal Treatment Effect Estimation
 
- Part 3 (time permitting): Deep Learning  ([html]()) ([pdf]())
- * Deep Learning
+ Part 3 Double/Debiased Machine Learning  ([html](https://github.com/afre-msu/AFRE-891-991-FS26/blob/646c61dcd3ed8a3a43cc75ec9bc1d745fcd88582/Lecture%20Slides/11-ML/ML-DML.html)) ([pdf](https://github.com/afre-msu/AFRE-891-991-FS26/blob/646c61dcd3ed8a3a43cc75ec9bc1d745fcd88582/Lecture%20Slides/11-ML/ML-DML.pdf))
+
 
 
  Not Covered: Classification and Selection Methods ([html]()) ([pdf]())
