@@ -26,7 +26,7 @@ exclude: true
 
 ```{r, packages, include = F}
 if (!require("pacman")) install.packages("pacman")
-
+pacman::p_load(xaringanExtra, kableExtra)
 # Define colors
 red_pink   = "#e64173"
 turquoise  = "#20B2AA"
@@ -97,7 +97,7 @@ xaringanExtra::use_xaringan_extra(c("tile_view", "fit_screen"))
 Packages we'll use today:
 
 ```{r}
-pacman::p_load(DoubleML, mlr3, tidyverse)
+pacman::p_load(DoubleML, fixest, mlr3, ranger, tidyverse)
 ```
 
 
@@ -527,10 +527,38 @@ Unintuitively-named variables include:
 * `lusd`: location dummy (in Low Unemp. rate, Shorter Duration unemp. offices)
 * `husd`: location dummy (in How Unemp. rate, Shorter Duration unemp. offices)
 
+
+---
+# Linear Regression
+
+Let's say we want to understand the impact of the financial incentive on how long claimants stay on UI.
+
+We *could* just assume linearity in our $X$'s, assume unconfoundedness, and proceed as usual:
+  
+$$\log(\text{UI Duration})_i = \theta_0 D_i + X'\beta + \epsilon$$
+
+  * If bonuses increase motivation/action to find a job, we'd expect $\hat\theta < 0$
+  
+
+---
+# Linear Regression
+
+Estimating this model:
+
+```{r, echo = F}
+lr <- feols(inuidur1 ~ tg + female + black + othrace+ dep1+ dep2+
+                                        q2+ q3+ q4+ q5+ q6+ agelt35+ agegt54+
+                                        durable+ lusd+ husd, data = df_bonus, vcov = "HC1") 
+
+etable(lr, dict = c(tg = "Treated", inuidur1 = "Log(Weeks on UI)"), keep = c("Treated"), tex = F) %>%
+  kbl() %>%
+  kable_paper("hover", full_width = F)
+```
+
 ---
 # DML Application
 
-We want to estimate the partial linear model:
+Let's say that instead we *don't* want to assume linearity in the $X$'s. Instead, let's estimate the partial linear model with DML:
 
 $$\log(\text{UI Duration})_i = \theta_0 D_i + g_0(X) + \psi,~ E[\psi|D,X = 0]\\
 D = m_0(X) + V,~ E[V|X] = 0)$$
@@ -654,6 +682,22 @@ Retrieve a (default 95%) confidence interval with `confint()`
 ```{r}
 dml_plr$confint()
 ```
+
+---
+# Appliciation 2: Quasi-Experimental
+
+The previous example replicated an RCT and our DML model ended up with very similar results as our linear model 
+
+  * `r dml_plr$coef %>% as.numeric() %>% round(4)` vs. `r coef(lr)["tg"] %>% as.numeric() %>% round(4)`  from LR
+
+--
+
+This should .hi-medgrn[make sense:] if randomization was done right, there shouldn't be complicated dependency between treatment and our predictors.
+
+<!-- -- -->
+
+<!-- Let's instead take a look at a .hi-blue[quasi-experimental] setting:  -->
+
 
 <!-- --- -->
 <!-- # Challenges -->
