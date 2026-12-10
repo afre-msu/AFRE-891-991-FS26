@@ -1,0 +1,687 @@
+---
+title: "Lecture 11: Machine Learning"
+subtitle: "Dealing with the Nuisance: Double Machine Learning"
+author: "James Sears* <br> AFRE 891/991 FS 26 <br> Michigan State University"
+
+      
+output:
+  xaringan::moon_reader:
+    css: [msu-default.css, msu-metropolis.css, metropolis-fonts]
+    lib_dir: libs
+    latex_engine: lualatex
+    self_contained: true
+    nature:
+      highlightStyle: github
+      highlightLines: true
+      highlightSpans: true
+      countIncrementalSlides: false
+      fig_caption: true
+
+header-includes:
+  -\usepackage{amsmath}
+  
+  
+---
+exclude: true
+
+```{r, packages, include = F}
+if (!require("pacman")) install.packages("pacman")
+
+# Define colors
+red_pink   = "#e64173"
+turquoise  = "#20B2AA"
+orange     = "#7BBD00"
+red        = "#fb6107"
+blue       = "#3b3b9a"
+green      = "#8bb174"
+grey_light = "grey70"
+grey_mid   = "grey50"
+grey_dark  = "grey20"
+purple     = "#6A5ACD"
+slate      = "#314f4f"
+```
+---
+
+```{css, echo=FALSE}
+# CSS for including pauses in printed PDF output (see bottom of lecture)
+@media print {
+  .has-continuation {
+    display: block !important;
+  }
+}
+.remark-code-line {
+  font-size: 95%;
+}
+.small {
+  font-size: 75%;
+}
+.scroll-output-full {
+  height: 90%;
+  overflow-y: scroll;
+}
+.scroll-output-75 {
+  height: 75%;
+  overflow-y: scroll;
+}
+```
+
+```{r setup, include=FALSE}
+options(htmltools.dir.version = FALSE)
+library(knitr)
+knitr::opts_chunk$set(
+	fig.align = "center",
+	cache = FALSE,
+	dpi = 300,
+  warning = F,
+  message = F,
+	fig.height = 5,
+	out.width = "80%"
+)
+options(knitr.table.format = "html")
+# A few extras
+xaringanExtra::use_xaringan_extra(c("tile_view", "fit_screen"))
+```
+# Table of Contents
+
+
+**Part 3: Dealing with the Nuisance**
+
+1. [Double/Debiased Machine Learning](#double)
+
+
+
+---
+
+# Prologue
+
+Packages we'll use today:
+
+```{r}
+pacman::p_load(DoubleML, mlr3, tidyverse)
+```
+
+
+---
+class: inverse, middle
+name: double
+
+# Double/Debiased Machine Learning (DoubleML)
+
+---
+# Nuisance, Generally
+
+Our next approach considers .hi-medgrn[more general forms of nuisance].
+
+Let's consider the partially linear regression model:
+
+$$ Y = \theta_0 D + g_0(X) + \epsilon $$
+
+* Goal: estimate the influence of $D$ on $Y$, $\theta_0$.
+* You observe $Y$, $D$, and a set of covariates/features $X$
+* $D$ and $g_0(X)$ are correlated
+* You .hi-red[don't observe] the functional form of $g_0(\cdot)$
+
+
+---
+# Nuisance, Generally
+
+Typically, we make the (implicit) assumption of linearity: 
+
+$$g_0(X) = X'\beta_0$$
+
+  * $\beta_0$ our .hi-red[nuisance parameter]
+  * When $N$ is much greater than $|X|$, assume unconfoundedness and estimate $\theta_0$ through OLS of $Y$ on $D$ and $X$
+  * Frisch-Waugh-Lovell Theorem: equivalent to partialling $X$ out from $D$, $Y$, regressing $\tilde Y$ on $\tilde D$
+
+.hi-red[Challenge:] sometimes it's .hi-red[hard to justify a linearity assumption]
+
+---
+# Nuisance, Even More Generally
+
+Generalizing even further: Let $\theta_0$ be the solution to a moment condition:
+
+$$ \theta_0~:~ E\left[m(W; \theta_0, \eta_0)\right] = 0$$
+  * $m$ the moment/score function
+  * $W = (Y, D, X)$ our observed random variables
+  * $\theta_0$ (still) our parameter of interest
+  * $\eta_0$ the .hi-red[high-dimensional nuisance parameter]
+    * Not of direct interest, used to define $\theta_0$
+    
+---
+# High-Dimensional Nuisance
+
+When/how does $\eta_0$ arise? 
+
+* When $g(X)$ depends on just a few variables, but no parametric model is specified/known
+* When we make parametric assumptions but there are lots of $X$'s specified 
+* When lots of $X$'s enter through unknown functions
+* Can even arise with a single $X$
+  * e.g. identification relies on weather shocks, which are nonlinearly related to an endogenous regressor
+
+    
+---
+# High-Dimensional Nuisance
+
+.hi-medgrn[The Solution:] use machine learning to estimate a high-dimensional $\eta_0$!
+
+Consider the sample analog to our moment condition we could use to estimate $\theta_0$:
+
+$$\hat\theta~:~ \frac{1}{n} \sum\limits_{i=1}^n m(W_i; \hat \theta, \hat \eta) = 0$$
+All done, right?
+
+--
+
+Unfortunately, this .hi-medgrn["plug-in"] estimator (plugs $\hat\eta$ in for $\theta_0$) suffers from two forms of bias that
+  1. Bias our estimate $\hat\theta$ away from the truth, and
+  1. Invalidate our usual inference methods
+
+---
+# Sources of Bias
+
+.pull-left[
+.center.hi-medgrn[Regularization Bias]
+
+* Direct impact of estimation error from $\hat\eta$ on $\hat\theta$
+* Results from difference between $m(W; \theta, \hat \eta)$ and $m(W; \theta, \eta_0)$
+]
+.pull-left[
+.center.hi-blue[Overfitting Bias]
+
+* $\hat\eta$ is an estimator and therefore a random variable
+* $\hat\eta$ likely also correlated with other random variables $Y,D,X$ used in estimating $\theta_0$
+* This dependence can lead to large differences between $\frac{1}{n} \sum_{i=1}^n m(W_i; \theta_0, \hat \eta)$ and  $\frac{1}{n} \sum_{i=1}^n m(W_i; \theta_0, \eta_0)$
+  * Often the result of overfitting issues, which are amplified by modern ML methods
+]
+
+---
+# Solution: Double/Debiased ML
+
+Fortunately, the .hi-purple[Double/Debiased machine learning (DML)] approach of [Chernozhukov et al. (2018)](https://economics.mit.edu/sites/default/files/2022-08/2017.06%20Double%20Debiased%20Machine%20Learning%20for%20Treat.pdf) offers a pathway for overcoming *both* sources of bias.
+
+The gist:
+  
+  1. Use .hi-medgrn[Neyman orthogonal scores] to address .hi-medgrn[regularization bias]
+    * Ensures that plugging in a $\hat\eta$ that's *close* to $\eta_0$ doesn't lead to large shifts in the moment condition
+  1. Use .hi-blue[cross-fitting] to solve the .hi-blue[overfitting bias]
+    * Resolves potential dependency between $\hat\eta$ and the other random variables used in estimation
+  * Easy to implement, works even in conventional low-dimension settings
+
+
+---
+# Estimation Error
+
+Let's start by looking at the (scaled) estimation error from a Taylor expansion around the true $\theta_0, \eta_0$:
+
+
+$$\small{\sqrt{n}(\hat\theta - \theta_0) = - \left( \left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \underbrace{\frac{1}{\sqrt{n}} \sum\limits_{i=1}^n m(W_i; \theta_0, \eta_0)}_{CLT}\\ +
+\underbrace{\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}_{\star}\\ + \sqrt{n} \times (\text{Higher-order Terms})\right)}$$
+
+
+---
+# Estimation Error
+
+$$\small{\sqrt{n}(\hat\theta - \theta_0) = - \left( \color{#D3D3D3}{\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \underbrace{\frac{1}{\sqrt{n}} \sum\limits_{i=1}^n m(W_i; \theta_0, \eta_0)}_{CLT}\\ +
+\underbrace{\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}_{\star}}\\ + \sqrt{n} \times (\text{Higher-order Terms})\right)}$$
+
+* Higher-order terms capture the impact of squared estimation errors, $(\hat\eta - \eta_0)^2$
+
+
+---
+# Estimation Error
+
+$$\small{\sqrt{n}(\hat\theta - \theta_0) = - \left( \left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \underbrace{\frac{1}{\sqrt{n}} \sum\limits_{i=1}^n m(W_i; \theta_0, \eta_0)}_{CLT}\\ \color{#D3D3D3}{+
+\underbrace{\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}_{\star}\\ + \sqrt{n} \times (\text{Higher-order Terms})}\right)}$$
+
+* Under the central limit theorem, $CLT$ term is approximately normal
+
+
+---
+# Estimation Error
+
+$$\small{\sqrt{n}(\hat\theta - \theta_0) = - \left(\color{#D3D3D3}{ \left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \underbrace{\frac{1}{\sqrt{n}} \sum\limits_{i=1}^n m(W_i; \theta_0, \eta_0)}_{CLT}}\\ +
+\underbrace{\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}_{\star}\\ \color{#D3D3D3}{+ \sqrt{n} \times (\text{Higher-order Terms})}\right)}$$
+
+* DML concerns the middle term, $\star$
+
+---
+# Estimation Error Middle Term
+
+The $\star$ term captures the first-order impact of estimating $\eta_0$:
+
+.font90[
+$${\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta} m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}$$
+]
+
+This term generally .hi-medgrn[diverges] due to two issues:
+
+1. .hi-medgrn[Regularization Bias]
+2. .hi-blue[Overfitting Bias]
+
+---
+# Regularization Bias
+
+
+.font90[
+$${\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta} m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}$$
+]
+
+
+.hi-medgrn[1\. Regularization Bias]
+
+  * Neither $m(W_i; \theta_0, \eta_0)$ nor $(\hat\eta - \eta_0)$ is generally mean zero
+    * High-dimensional/nonparametric methods used to estimate $\eta_0$ often rely on regularization, which introduces bias to control variance $\Rightarrow$ $(\hat\eta - \eta_0)$ not mean zero
+    * $\Rightarrow$ $\star$ is ($\sqrt{n}$ times) a sample average of a non-mean zero quantity and doesn't converge
+
+
+---
+# Regularization Bias
+
+
+.font90[
+$${\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta} m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}$$
+]
+
+
+.hi-medgrn[1\. Regularization Bias]
+
+Addressed in DML through .hi-medgrn[Neyman Orthogonalization]
+
+  * Requires estimation to be based on scores for which the high-dimensional analog of $\frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0)$ is mean zero
+  
+---
+# Overfitting Bias
+  
+
+.font90[
+$${\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta} m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}$$
+]
+
+
+.hi-blue[2\. Overfitting Bias (own-observation bias)]
+
+  * Since $\hat\eta$ is a function of the data used in its estimation, $\hat\eta - \eta_0$ generally depends on the observations $W_i$
+  * $W_i$ is also used to construct the sample moment condition $m(\cdot)$
+  * $\Rightarrow  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)$ generally not mean zero
+ 
+ 
+---
+# Overfitting Bias
+  
+
+.font90[
+$${\left[\frac{1}{n} \sum\limits_{i=1}^n \frac{\partial}{\partial \theta}m(W_i; \theta_0, \eta_0) \right]^{-1} \frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta} m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)}$$
+]
+
+
+.hi-blue[2\. Overfitting Bias (own-observation bias)]
+
+Addressed in DML through .hi-blue[cross-fitting]
+  * Sample splitting ensures (approximate) independence between estimation error and the observations used in the sample moment condition
+  * $\Rightarrow$ product in the numerator above is mean zero when either term is mean zero
+  
+--
+  
+Let's look at each of these approaches in turn.
+
+
+<!-- --- -->
+<!-- # Asymptotic Ignorability -->
+
+<!-- DML aims to alleviate the first-order impact of nuisance estimation. -->
+
+<!-- A .hi-purple[sufficient condition] for this $\star$ term to be asympotically ignorable: -->
+
+<!--   Nuisance parameters are estimated accurately enough such that  -->
+
+<!--   $$\sqrt{n}||\hat\eta - \eta_0||^2 \rightarrow_p 0$$ -->
+
+<!--   for a suitable norm. -->
+
+
+
+---
+# Neyman Orthogonality
+
+.hi-medgrn[Neyman orthogonality] is a .hi-medgrn[local robustness property] of the score function.
+
+What we want: when our nuisance parameter guess $\eta$ moves a little bit away from the true $\eta_0$, we want the moment condition to be unchanged (no first-order changes).
+  * $\Rightarrow$ plug-in estimator $\hat\theta$ is less  sensitive to estimation error of $\hat\eta$, reduces regularization bias
+
+--
+
+In math:
+
+$$\frac{\partial}{\partial \lambda} \left\{E\left[m(W; \theta_0, \eta_0 + \lambda(\eta-\eta_0)) \right] \right\}|_{\lambda=0} = 0 ~~ \forall~\eta \in \mathcal{T}$$
+where $\lambda$ indexes the small deviation away from the true $\eta_0$
+
+
+---
+# Neyman Orthogonality
+
+
+Critically, under convergence requirements and mild regularity conditions, Neyman orthogonality implies that 
+
+$$\frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0) \approx 0$$
+i.e. $\frac{1}{\sqrt{n}} \sum\limits_{i=1}^n  \frac{\partial}{\partial \eta}m(W_i; \theta_0, \eta_0) (\hat\eta - \eta_0)$ behaves like a mean zero normalized sum and converges by CLT.
+
+  * Asymptotic distribution of $\hat\theta$ doesn't depend on $\hat\eta$
+  * Inference about $\theta_0$ using $\theta$ can proceed as if $\eta_0$ is known
+
+
+---
+# Neyman Orthogonal Scores
+
+Implementation therefore involves using the Neyman orthogonal score suited to the particular $\theta_0$ of interest.
+
+For example, let's reconsider linear regression:
+
+$$ Y = \theta_0D + X'\beta_0 + \epsilon$$ 
+* $\theta_0$ our parameter of interest, $\beta_0$ the nuisance parameter ($\eta_0$)
+
+---
+# Neyman Orthogonal Score: MLR
+
+For a random variable $A$, the best linear predictor coefficient of $A$ given $X$ can be written
+
+$$\eta_{A,0} = \arg \min_\eta E[(A - X'\eta)^2]$$
+Which implies the orthogonality condition
+
+$$E[X(A - X'\eta_{A,0})] = 0_k$$
+for a $k$ dimensional covariate set.
+
+---
+# Neyman Orthogonal Score: MLR
+
+From this, we can express the score for $\theta_0$ in our linear regression as
+
+$$m_{LR}(W;\theta,\eta) = \left[(Y-X'\eta_Y) - \theta(D - X'\eta_D) \right] (D - X'\eta_D)\\E[m_{LR}(W;\theta,\eta) ]=0$$
+Which is just our partialling-out interpretation of least squares!
+  * Project $Y$ and $D$ on $X$, estimate $\theta_0$ from the resulting residuals
+
+
+
+---
+# Neyman Orthogonal Score: PLR
+
+
+The construction of a score for other target parameters follows the same idea:
+  * Project on covariates $X$, conduct appropriate partialling-out
+
+--
+
+For example, for .hi-pink[partial linear regression]:
+
+$$Y = \theta_0 D + g_0(X) + \epsilon,~~~E[D\epsilon] = E[\epsilon|X] = 0$$
+--
+
+the Neyman orthogonal score is 
+
+$$m_{PLR}(W;\theta,\eta) = \left[(Y-\ell(X)) - \theta(D - \gamma(X) \right] (D - \gamma(X) )$$
+Which corresponds to the treatment in Robinson (1988), the same orthogonalization approach taken in .hi-slate[grf]!
+
+---
+# Overfitting Bias
+
+If we use an appropriate Neyman orthogonal score *and* if the nuisance function estimation error, $\hat\eta-\eta_0$ is independent of the data $W$ used to construct the score, then the $\star$ term vanishes and we're done.
+
+--
+
+*But* if $\hat\eta$ is constructed using this same data, then it doesn't and we need more help to deal with the overfitting bias.
+
+Enter: .hi-blue[cross-fitting].
+
+---
+# Cross-fitting
+
+
+```{r, echo = F, out.width = "1000"}
+knitr::include_graphics("images/crossfit.png")
+```
+
+.footnote.grey-mid[Source: [Velites](https://eu.velitessport.com/blogs/product-guides/how-to-set-up-a-crossfit-box-step-by-step)]
+
+---
+# Cross-fitting (the ML kind)
+
+Suppose that you have two independent datasets.
+
+In that case, you could 
+
+* Use one to estimate the nuisance function $\hat\eta$
+* Use the other to estimate $\theta_0$ by plugging in $\hat\eta$
+
+and independence between $\hat\eta-\eta_0$ and $\frac{\partial}{\partial \eta}m(W_i;\theta_0,\eta_0)$ follows by construction.
+
+--
+
+.hi-blue[Cross-fitting] allows us to mimic this logic 
+
+* Split our data into two folds, use one for each task
+* Repeat until all observations contribute to both steps.
+
+---
+# Cross-fit Estimator
+
+The cross-fit version of the plug-in estimator is then
+
+$$\hat\theta^{\times\text{-fit}}~:~ \frac{1}{n} \sum\limits_{k=1}^K\sum\limits_{i\in I_k} m(W_i; \hat \theta^{\times\text{-fit}}, \hat \eta_{-k}) = 0$$
+* $\{I_k\}^K_{k=1}$ a random partition of the sample units into K subsamples
+* $\hat\eta_{-k}$ the nuisance parameter estimate csontructed using only observations *excluding* those in subsample $\{I_k\}$
+  * $\Rightarrow$ Estimation error in $\hat\eta_{-k}$ independent of observations in  $\{I_k\}$, alleviates overfitting bias
+* Cross-fitting directly provides out-of-sample prediction errors, allows for diagnostics evaluating the choice/specification of nuisance function estimator.
+
+
+---
+# Cross-fit Estimator
+
+Note that the previously-discussed cross-fitting approach applies to 
+
+  1. .hi-medgrn[cross-sectional], and 
+  1. .hi-medgrn[fixed-T panel] settings with .hi-medgrn[independence across] $i$ and .hi-medgrn[arbitrary spatial dependence]
+  
+--
+  
+When dealing with .hi-purple[general panel settings], the sample is partitioned by randomly sampling units (and retaining their full time series).
+
+---
+# DML Estimator
+
+Combining a Neyman Orthogonal score $m(\cdot)$ and the cross-fit plug-in estimator $\hat\theta^{\times\text{-fit}}$ finally yields the .hi-blue[DML estimator:]
+
+$$\hat\theta_{DML}~:~ \frac{1}{n} \sum\limits_{k=1}^K\sum\limits_{i\in I_k} m(W_i; \hat\theta_{DML}, \hat \eta_{-k}) = 0$$
+Which, under conventional sampling, regularity conditions, and assumptions regarding convergence of $\hat\eta$, is asymptotically normal.
+
+---
+# DML Application
+
+The awesome package .hi-slate[DoubleML] in R implements all of this.
+
+Let's see how it works by working through an example using data from the .hi-medgrn[Pennsylvania Reemployment Bonus experiment].
+
+  * 1988-89 RCT by the US Dept of Labor
+  * Research Q: do cash bonuses encourage unemployment insurance claimants to find jobs faster?
+  * Claimants who became unemployed and registered for unemployment benefits in selected local offices were randomized into
+    * Control: program works as normal
+    * 6 treatment groups: cash bonus if became reemployed in a full time job in a qualification window.
+      * 2 bonus amounts, 2 different qualification periods, yes/no job search workshop
+---
+# DML Application
+
+To start, let's load in the data
+
+```{r}
+df_bonus <- fetch_bonus(return_type = "data.table")
+head(df_bonus)
+```
+
+---
+# DML Application
+
+Unintuitively-named variables include:
+
+* `inuidur1`: Log weeks on UI benefits (outcome)
+* `tg`: treatment (just 1 group here)
+* `dep1:dep2`: dummy if 1(2) dependents in HH
+* `q1:q5`: dummy for quarter of enrollment
+* `durable`: dummy if claimant was employed in durable manufacturing
+* `lusd`: location dummy (in Low Unemp. rate, Shorter Duration unemp. offices)
+* `husd`: location dummy (in How Unemp. rate, Shorter Duration unemp. offices)
+
+---
+# DML Application
+
+We want to estimate the partial linear model:
+
+$$\log(\text{UI Duration})_i = \theta_0 D_i + g_0(X) + \psi,~ E[\psi|D,X = 0]\\
+D = m_0(X) + V,~ E[V|X] = 0)$$
+
+Steps involved:
+
+1. Set up the data with `DoubleMLData`
+1. Choose a (machine) learner
+1. Estimate the model with a task-specific object
+
+---
+# Set up the Data
+
+First, let's set up the data as a `DoubleMLData` class object
+  * Define dependent variable, treatment, other (nuisance) covariates
+  * Syntax looks a little different than we're used to
+  * For DiD applications, use the `DoubleMLDIDData` class to set panel, time indicators
+  
+```{r}
+dml_data_bonus = DoubleMLData$new(df_bonus,
+                            y_col = "inuidur1",
+                            d_cols = "tg",
+                            x_cols = c("female", "black", "othrace", "dep1", "dep2",
+                                        "q2", "q3", "q4", "q5", "q6", "agelt35", "agegt54",
+                                        "durable", "lusd", "husd"))
+```
+---
+# Set up the Data
+
+First, let's set up the data as a `DoubleMLData` class object
+  * Define dependent variable, treatment, other (nuisance) covariates
+  * Syntax looks a little different than we're used to
+  * For DiD applications, use the `DoubleMLDIDData` class to set panel, time indicators
+  
+```{r}
+dml_data_bonus
+```
+
+---
+# Choose a Learner
+
+Next, we have to choose the machine learning model (aka learner) we want to use to estimate $g_0(\cdot),m_0(\cdot)$.
+
+.hi-slate[DoubleML] is built on the meta-package .hi-slate[mlr3], which is a compilation of [a whole heck of a lot of learners](https://mlr-org.com/learners.html).
+
+--
+
+In keeping with our previous content, let's use a .hi-medgrn[random forest].super[🌲🌴🌳] for estimating $l_0(X)$ and $m_0(X)$.
+
+```{r}
+learner = lrn("regr.ranger", # use the ranger package's random forest
+              num.trees=500, max.depth=5, min.node.size=2) # set addtl parameters
+ml_l <- learner$clone() # forest for estimating l_0(X) in eqn for Y
+ml_m  <- learner$clone() # forest for estimating m_0(X) in eqn for D
+```
+
+---
+# Estimate the Model
+
+Next, we estimate the model by initializing an object of the class that matches the model we're estimating
+
+.font90[
+| Model Type | Object Class |
+|------------|--------------|
+| Partially Linear Regression | `DoubleMLPLR` |
+| Partially Linear Panel Regression | `DoubleMLPLPR`|
+| Partially Linear IV Regression | `DoubleMLPLIV` |
+| Interactive IV Model | `DoubleMLIIVM` |
+| Binary Interactive Regression | `DoubleMLIRM` |
+| Sample Selection Models (Missing at Random, Nonignorable Nonresponse) | `DoubleMLSSM`|
+| Regression Discontinuity Design | Python only |
+ ] 
+  * [DID estimation in R](https://docs.doubleml.org/stable/examples/R_double_ml_did.html) leverages the .hi-slate[did] package directly (more models in the Python package)
+ 
+---
+# Estimate the Model
+
+Here, we're estimating a partially linear regression, so we'll use a `DoubleMLPLR` object
+
+```{r}
+set.seed(12345) # set random seed for replicability
+
+# set up the "new" model (can also tweak CV, sample splitting, etc.)
+dml_plr <- DoubleMLPLR$new(dml_data_bonus, ml_l=ml_l, ml_m=ml_m)
+
+# Fit the DML estimation
+dml_plr$fit()
+```
+
+---
+# Results
+
+Looking at our object:
+
+```{r}
+dml_plr
+```
+
+---
+# Summary
+
+View the resulting estimation results with `summary()`... a little differently
+
+```{r}
+dml_plr$summary() #<<
+```
+
+---
+# Inference
+
+The asymptotic standard error $\hat\sigma/\sqrt{N}$ is reported in summary and stored in the `coef` attribute:
+
+```{r}
+dml_plr$coef
+```
+
+--
+
+Retrieve a (default 95%) confidence interval with `confint()`
+
+```{r}
+dml_plr$confint()
+```
+
+<!-- --- -->
+<!-- # Challenges -->
+
+<!-- While the bias-reduction goals of DML can be accomplished through a range of modern machine learning approaches, getting a good estimate of $\theta_0$ still requires estimating the nuisance parameters sufficiently well. -->
+
+<!--   * Achieving valid asymptotics requires estimating $\eta_0$ accurately -->
+<!--   * To do this often requires strong assumptions of the ML methods and special tuning -->
+<!--   * In application, different (reasonable) specification choices can lead to quite different conclusions -->
+
+---
+
+# Table of Contents
+
+
+
+
+**Part 3: Dealing with the Nuisance**
+
+1. [Double/Debiased Machine Learning](#double)
+
+
+
+
+
+
+```{r gen_pdf, include = FALSE, cache = FALSE, eval = FALSE}
+infile = list.files(pattern = 'DML.html')
+pagedown::chrome_print(input = infile, timeout = 600)
+```
+
